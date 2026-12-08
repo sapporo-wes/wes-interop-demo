@@ -1,0 +1,114 @@
+snp-freq.nf local tests  (profile: conda)
+output: <repo>/tests/nextflow/output/run-20261208T200835-conda-nf25.10.4
+started: 2026-12-08T11:08:35Z
+
+== 1. Inputs (prepared without either workflow)
+PASS  fixture: recount of AC/AN from the genotypes equals the hand-derived table
+        ok   3 rows agree
+PASS  fixture: excluded samples and off-target records would change the result if mishandled
+        ok   excluded samples ['S04', 'S08']; with them AC/AN would be rs671 8/15, rs4988235 8/14, rs1426654 9/14; 3 off-target records
+PASS  fixture: plain-contig VCF + chr BED gives the same expected table
+        ok   3 rows agree
+PASS  real data: archived JPT subset.raw.vcf.gz matches its recorded sha256
+        040d1b85e32631bd23d70e4d045bb7996b86d88d3d584c020a0718c6b1bbf70e
+PASS  real data: archived CEU subset.raw.vcf.gz matches its recorded sha256
+        a8236a9fffa301a0098acaaafee741c20d57bff7cfb85d4f84dfa78c5662db5d
+PASS  real data: merged JPT+CEU VCF has 104 + 99 = 203 samples and 3 records
+        samples=203 records=3 (104 JPT, 99 CEU)
+
+== 2. Nextflow runs
+runs: fail_missing_sample fixture_bed_nochr fixture_chr fixture_chr_rep fixture_nochr real_CEU real_JPT
+
+== 3. Nextflow output vs independently derived expected values
+PASS  nf/fixture_chr: run succeeded
+        exit 0; published only summary.tsv
+PASS  nf/fixture_chr: summary matches the hand-derived expected values
+        ok   rs671 G>A AC=7 AN=11 AF=0.636364 (AC/AN=0.636363636, |diff|=3.6e-07) SITE=TEST
+        ok   rs4988235 G>A AC=4 AN=10 AF=0.4 (AC/AN=0.400000000, |diff|=0.0e+00) SITE=TEST
+        ok   rs1426654 A>G AC=9 AN=10 AF=0.9 (AC/AN=0.900000000, |diff|=0.0e+00) SITE=TEST
+        ok   3 rows, columns #SNP_ID REF ALT AC AN AF SITE
+PASS  nf/fixture_nochr: run succeeded
+        exit 0; published only summary.tsv
+PASS  nf/fixture_nochr: summary matches the hand-derived expected values
+        ok   rs671 G>A AC=7 AN=11 AF=0.636364 (AC/AN=0.636363636, |diff|=3.6e-07) SITE=TEST
+        ok   rs4988235 G>A AC=4 AN=10 AF=0.4 (AC/AN=0.400000000, |diff|=0.0e+00) SITE=TEST
+        ok   rs1426654 A>G AC=9 AN=10 AF=0.9 (AC/AN=0.900000000, |diff|=0.0e+00) SITE=TEST
+        ok   3 rows, columns #SNP_ID REF ALT AC AN AF SITE
+PASS  nf/fixture_bed_nochr: run succeeded
+        exit 0; published only summary.tsv
+PASS  nf/fixture_bed_nochr: summary matches the hand-derived expected values
+        ok   rs671 G>A AC=7 AN=11 AF=0.636364 (AC/AN=0.636363636, |diff|=3.6e-07) SITE=TEST
+        ok   rs4988235 G>A AC=4 AN=10 AF=0.4 (AC/AN=0.400000000, |diff|=0.0e+00) SITE=TEST
+        ok   rs1426654 A>G AC=9 AN=10 AF=0.9 (AC/AN=0.900000000, |diff|=0.0e+00) SITE=TEST
+        ok   3 rows, columns #SNP_ID REF ALT AC AN AF SITE
+PASS  nf/real_JPT: run succeeded
+        exit 0; published only summary.tsv
+PASS  nf/real_JPT: summary matches AC/AN recounted from the genotypes
+        ok   rs671 G>A AC=50 AN=208 AF=0.240385 (AC/AN=0.240384615, |diff|=3.8e-07) SITE=JPT
+        ok   rs4988235 G>A AC=0 AN=208 AF=0 (AC/AN=0.000000000, |diff|=0.0e+00) SITE=JPT
+        ok   rs1426654 A>G AC=207 AN=208 AF=0.995192 (AC/AN=0.995192308, |diff|=3.1e-07) SITE=JPT
+        ok   3 rows, columns #SNP_ID REF ALT AC AN AF SITE
+PASS  nf/real_CEU: run succeeded
+        exit 0; published only summary.tsv
+PASS  nf/real_CEU: summary matches AC/AN recounted from the genotypes
+        ok   rs671 G>A AC=0 AN=198 AF=0 (AC/AN=0.000000000, |diff|=0.0e+00) SITE=CEU
+        ok   rs4988235 G>A AC=146 AN=198 AF=0.737374 (AC/AN=0.737373737, |diff|=2.6e-07) SITE=CEU
+        ok   rs1426654 A>G AC=0 AN=198 AF=0 (AC/AN=0.000000000, |diff|=0.0e+00) SITE=CEU
+        ok   3 rows, columns #SNP_ID REF ALT AC AN AF SITE
+
+== 4. Two runs in fresh work directories, no -resume
+PASS  nf/fixture_chr: all processes executed, none cached
+        submitted processes: 3; cached: 0
+PASS  nf/fixture_chr_rep: run succeeded
+        exit 0; published only summary.tsv
+PASS  nf/fixture_chr_rep: all processes executed, none cached
+        submitted processes: 3; cached: 0
+PASS  nf/fixture_chr_rep: work directory is not the first run's
+        <repo>/tests/nextflow/output/run-20261208T200835-conda-nf25.10.4/nf/fixture_chr/work
+        <repo>/tests/nextflow/output/run-20261208T200835-conda-nf25.10.4/nf/fixture_chr_rep/work
+PASS  nf: the two runs give byte-identical summary.tsv
+        identical: <repo>/tests/nextflow/output/run-20261208T200835-conda-nf25.10.4/nf/fixture_chr/results/summary.tsv <repo>/tests/nextflow/output/run-20261208T200835-conda-nf25.10.4/nf/fixture_chr_rep/results/summary.tsv
+
+== 5. Deliberate failure: sample list names S99, which is not in the VCF
+PASS  nf/fail_missing_sample: Nextflow exits non-zero
+        exit code 1
+PASS  nf/fail_missing_sample: no summary.tsv is published
+        results/ is absent or empty
+PASS  nf/fail_missing_sample: the SUBSET process failed on the bcftools error about S99
+        ERROR ~ Error executing process > 'SUBSET'
+          Error: subset called for sample that does not exist in header: "S99". Use "--force-samples" to ignore this error.
+
+== 6. Real data: Nextflow vs archived Snakemake results (Sapporo-only run, 2026-10-09)
+PASS  nf/real_JPT vs run-logs/2026-10-09_sapporo-only/JPT/summary.tsv
+        identical: <repo>/tests/nextflow/output/run-20261208T200835-conda-nf25.10.4/nf/real_JPT/results/summary.tsv <repo>/run-logs/2026-10-09_sapporo-only/JPT/summary.tsv
+PASS  nf/real_CEU vs run-logs/2026-10-09_sapporo-only/CEU/summary.tsv
+        identical: <repo>/tests/nextflow/output/run-20261208T200835-conda-nf25.10.4/nf/real_CEU/results/summary.tsv <repo>/run-logs/2026-10-09_sapporo-only/CEU/summary.tsv
+
+== 7. Cross-workflow: snp-freq.smk vs snp-freq.nf on identical inputs
+PASS  smk/fixture_chr vs nf/fixture_chr
+        identical: <repo>/tests/nextflow/output/run-20261208T200835-conda-nf25.10.4/smk/fixture_chr/summary.tsv <repo>/tests/nextflow/output/run-20261208T200835-conda-nf25.10.4/nf/fixture_chr/results/summary.tsv
+PASS  smk/fixture_nochr vs nf/fixture_nochr
+        identical: <repo>/tests/nextflow/output/run-20261208T200835-conda-nf25.10.4/smk/fixture_nochr/summary.tsv <repo>/tests/nextflow/output/run-20261208T200835-conda-nf25.10.4/nf/fixture_nochr/results/summary.tsv
+PASS  smk/fixture_bed_nochr vs nf/fixture_bed_nochr
+        identical: <repo>/tests/nextflow/output/run-20261208T200835-conda-nf25.10.4/smk/fixture_bed_nochr/summary.tsv <repo>/tests/nextflow/output/run-20261208T200835-conda-nf25.10.4/nf/fixture_bed_nochr/results/summary.tsv
+PASS  smk/real_JPT vs nf/real_JPT
+        identical: <repo>/tests/nextflow/output/run-20261208T200835-conda-nf25.10.4/smk/real_JPT/summary.tsv <repo>/tests/nextflow/output/run-20261208T200835-conda-nf25.10.4/nf/real_JPT/results/summary.tsv
+PASS  smk/real_CEU vs nf/real_CEU
+        identical: <repo>/tests/nextflow/output/run-20261208T200835-conda-nf25.10.4/smk/real_CEU/summary.tsv <repo>/tests/nextflow/output/run-20261208T200835-conda-nf25.10.4/nf/real_CEU/results/summary.tsv
+
+== Versions used
+nextflow: Version: 25.10.4 build 11173
+runtime:  Runtime: Groovy 4.0.28 on OpenJDK 64-Bit Server VM 21.0.12.1+1-1-24.04.4-Ubuntu
+host:     Linux 6.8.0-147-generic x86_64, Ubuntu 24.04.5 LTS
+profile:  conda
+bcftools in the Nextflow tasks: 1.21+htslib-1.24
+conda:    conda 26.3.2
+conda env <repo>/tests/nextflow/output/conda-cache/env-b03433977750af17a3ace2e5a8620ecc:
+        bcftools                   1.21             h3a4d415_1            bioconda
+        htslib                     1.24             ha79157c_0            bioconda
+snakemake: 9.22.0
+bcftools in the Snakemake jobs: 1.21+htslib-1.24
+test harness: bcftools 1.21, Python 3.12.16
+
+finished: 2026-12-08T11:09:46Z
+RESULT: 31 passed, 0 failed

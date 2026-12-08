@@ -23,10 +23,12 @@ The primary workflow is **Snakemake** (`workflow/snp-freq.smk`), used because WE
 
 A CWL equivalent (`workflow/snp-freq.cwl` + `workflow/tools/`) is kept as reference.
 
+A **Nextflow** DSL2 version (`workflow/snp-freq.nf`, profiles in `workflow/nextflow.config`) runs the same three steps; in local tests its `summary.tsv` is byte-identical to that of `snp-freq.smk`. It has not yet been run through Sapporo or WESkit. See [docs/nextflow.md](docs/nextflow.md).
+
 ## Repository structure
 
 ```
-workflow/         Snakemake workflow, conda env, and CWL reference tools
+workflow/         Snakemake and Nextflow workflows, conda envs, and CWL reference tools
 data/             Target SNP positions, sample lists
 params/           WES run parameters for each site (*_smk.json = active)
 scripts/          Aggregation script, submission shell scripts
@@ -34,7 +36,7 @@ example-results/  Federated run output (JPT on Sapporo, CEU on WESkit)
 run-logs/         Logs of archived runs, one directory per run with its own README
 docs/             Narrative, setup guides, next steps
 infra/            EC2 deployment for the Sapporo/Japanese site
-tests/            Synthetic test data and expected outputs
+tests/            Synthetic test data and expected outputs; tests/nextflow/ = local Nextflow tests
 ```
 
 ## Quick start

@@ -8,3 +8,8 @@ tests/output_smk/
 # Archived run logs are kept verbatim, including Snakemake metadata and VCFs.
 !run-logs/**/.snakemake/
 !run-logs/**/*.vcf.gz
+
+# Nextflow runs and local test output
+.nextflow*
+work/
+tests/nextflow/output/

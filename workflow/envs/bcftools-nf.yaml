@@ -1,0 +1,11 @@
+# bcftools environment for snp-freq.nf (conda profile).
+# Same bcftools and htslib versions as the archived Snakemake runs
+# (bcftools 1.21, htslib 1.24; see run-logs/*/environment.txt). Unlike
+# bcftools.yaml it leaves out scipy, matplotlib and numpy, which only
+# scripts/aggregate.py needs, on the client.
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - bioconda::bcftools=1.21
+  - bioconda::htslib=1.24

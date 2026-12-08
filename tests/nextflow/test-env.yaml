@@ -1,0 +1,12 @@
+# Tools for tests/nextflow/run_tests.sh, not for the workflow itself:
+# Snakemake for the cross-workflow comparison (the version that ran on Sapporo
+# on 2026-10-09), bgzip/tabix/bcftools to prepare inputs, Python for the checks.
+# Nextflow, Java and conda (or Docker) come from the host.
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - bioconda::snakemake-minimal=9.22.0
+  - bioconda::bcftools=1.21
+  - bioconda::htslib=1.24
+  - python=3.12

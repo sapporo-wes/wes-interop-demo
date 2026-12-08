@@ -1,0 +1,17 @@
+##fileformat=VCFv4.2
+##FILTER=<ID=PASS,Description="All filters passed">
+##contig=<ID=chr2,length=242193529>
+##contig=<ID=chr12,length=133275309>
+##contig=<ID=chr15,length=101991189>
+##INFO=<ID=AC,Number=A,Type=Integer,Description="Allele count in genotypes">
+##INFO=<ID=AN,Number=1,Type=Integer,Description="Total number of alleles in called genotypes">
+##INFO=<ID=AF,Number=A,Type=Float,Description="Allele frequency">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##comment=Synthetic test fixture for snp-freq.smk / snp-freq.nf. Not real genotypes. See tests/nextflow/README.md.
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	S01	S02	S03	S04	S05	S06	S07	S08
+chr2	108999271	rs3827760	T	C	.	PASS	.	GT	1/1	1/1	1/1	1/1	1/1	1/1	1/1	1/1
+chr2	135851076	.	G	A	.	PASS	.	GT	0/1	1/1	0/0	1/1	./.	0|1	0/0	1/1
+chr2	135851077	.	C	T	.	PASS	.	GT	1/1	1/1	1/1	1/1	1/1	1/1	1/1	1/1
+chr12	111803962	chr12_111803962_G_A	G	A	.	PASS	.	GT	0/0	0/1	1/1	0/0	0/1	./1	1|1	0/1
+chr15	48128819	.	G	A	.	PASS	.	GT	1/1	1/1	1/1	1/1	1/1	1/1	1/1	1/1
+chr15	48134287	.	A	G	.	PASS	AC=1;AN=2;AF=0.5	GT	1/1	1/1	0/1	0/0	1/1	1/1	./.	0/0

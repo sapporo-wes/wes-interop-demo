@@ -1,0 +1,20 @@
+## Expected counts for fixture/fixture.vcf with fixture/samples.txt and data/target_snps.bed.
+## Derived by hand from the genotypes, not from either workflow.
+## Selected samples: S01 S02 S03 S05 S06 S07. S04 and S08 are excluded.
+## AC = number of ALT ('1') alleles; AN = number of called alleles ('.' is not counted).
+## AF must equal AC/AN within 1e-6 (see check_summary.py).
+##
+## rs671      chr12:111803962 G>A   S01 0/0  S02 0/1  S03 1/1  S05 0/1  S06 ./1  S07 1|1
+##            AC = 0+1+2+1+1+2 = 7          AN = 2+2+2+2+1+2 = 11
+## rs4988235  chr2:135851076  G>A   S01 0/1  S02 1/1  S03 0/0  S05 ./.  S06 0|1  S07 0/0
+##            AC = 1+2+0+0+1+0 = 4          AN = 2+2+2+0+2+2 = 10
+## rs1426654  chr15:48134287  A>G   S01 1/1  S02 1/1  S03 0/1  S05 1/1  S06 1/1  S07 ./.
+##            AC = 2+2+1+2+2+0 = 9          AN = 2+2+2+2+2+0 = 10
+##
+## With S04 and S08 included the counts would be 8/15, 8/14 and 9/14.
+## Off-target records (must not appear): chr2:108999271 (rs3827760),
+## chr2:135851077 and chr15:48128819.
+#SNP_ID	REF	ALT	AC	AN
+rs671	G	A	7	11
+rs4988235	G	A	4	10
+rs1426654	A	G	9	10

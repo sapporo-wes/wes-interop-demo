@@ -1,0 +1,85 @@
+Local Sapporo rehearsal of snp-freq.nf
+generated: 2026-12-08T23:43:54Z
+repo commit: a6d2c105016fe46d7e98abb6f5c7fc606fa3d460 (feat/nextflow-snp-frequency)
+workflow/ as in this commit; the requests (params/*_sapporo_nf.json) and
+scripts/submit_sapporo_nf.sh were added in the commit that adds this record.
+
+== Inputs
+JPT/CEU: the 203-sample VCF that tests/nextflow/run_tests.sh builds from the
+  archived run-logs/2026-10-09_sapporo-only/{JPT,CEU} subset.raw.vcf.gz (sha256
+  checked), with their sample lists; regions data/target_snps.bed. The requests
+  were params/{jpt,ceu}_params_sapporo_nf.json with only vcf, samples and
+  regions changed to these local paths.
+fixture: tests/nextflow/fixture/fixture.vcf (bgzipped and indexed),
+  samples.txt, and samples_missing.txt (adds S99) for the failure run.
+
+== Server
+service-info: sapporo-service 2.2.5, NFL DSL2, nextflow 25.10.4
+sapporo: 2.2.5, rocrate 0.15.0, python 3.12.13
+java: openjdk version "21.0.12.1" 2026-08-18
+conda: conda 26.3.2
+os: Ubuntu 24.04.5 LTS
+PATH: venv, a bin/ with the nextflow 25.10.4 launcher, conda and a docker that
+  always fails (the demo host has no Docker), /usr/bin, /bin; clean environment.
+executor: run.native.sh built from the demo host's provision.sh; run_nextflow:
+    function run_nextflow() {
+        local wf_url_local
+        if [[ "${wf_url}" == http://* ]] || [[ "${wf_url}" == https://* ]]; then
+            wf_url_local="${exe_dir}/$(basename "${wf_url}")"
+            curl -fsSL -o "${wf_url_local}" "${wf_url}" || { executor_error $?; }
+        elif [[ "${wf_url}" == /* ]]; then
+            wf_url_local="${wf_url}"
+        else
+            # Tolerate an optional 'file:' scheme prefix on attachment names.
+            wf_url_local="${exe_dir}/${wf_url#file:}"
+        fi
+        # Launch from exe_dir so .nextflow/ and .nextflow.log stay in the run dir.
+        cd "${exe_dir}"
+        # NXF_VER pins the release installed by provision.sh (stock Sapporo 2.2.5's).
+        # Plain-text progress for stdout.log, and no update check at run time.
+        local -a cmd_arr=(env NXF_VER=25.10.4 NXF_ANSI_LOG=false NXF_DISABLE_CHECK_LATEST=true
+            nextflow run "${wf_url_local}")
+        _append_engine_params cmd_arr
+        cmd_arr+=(-params-file "${wf_params}" --outdir "${outputs_dir}" -work-dir "${exe_dir}/work")
+        _write_and_run cmd_arr
+    }
+
+== Runs
+realdata-final/JPT: run a41b8967-dafe-4825-9a8a-f998b2d2fadf
+    state COMPLETE, exit code 0, 2026-12-08T23:42:10Z -> 2026-12-08T23:42:32
+    engine params: -profile conda
+    nextflow 25.10.4; bcftools 1.21 (h3a4d415_1) htslib 1.24 (ha79157c_0) 
+    outputs: summary.tsv
+    ro-crate: generated
+realdata-final/CEU: run de2fb283-6e0b-450d-876c-17662cbc213d
+    state COMPLETE, exit code 0, 2026-12-08T23:42:40Z -> 2026-12-08T23:43:02
+    engine params: -profile conda
+    nextflow 25.10.4; bcftools 1.21 (h3a4d415_1) htslib 1.24 (ha79157c_0) 
+    outputs: summary.tsv
+    ro-crate: generated
+extra/fixture: run 41bd04a1-80ea-4673-b5b8-5614da98dd20
+    state COMPLETE, exit code 0, 2026-12-08T23:41:17Z -> 2026-12-08T23:41:39
+    engine params: -profile conda
+    nextflow 25.10.4; bcftools 1.21 (h3a4d415_1) htslib 1.24 (ha79157c_0) 
+    outputs: summary.tsv
+    ro-crate: generated
+extra/failure: run 410e2e04-88eb-4c53-9171-84aaaee57025
+    state EXECUTOR_ERROR, exit code 1, 2026-12-08T23:41:42Z -> 2026-12-08T23:42:01
+    engine params: -profile conda
+    nextflow 25.10.4; bcftools 1.21 (h3a4d415_1) htslib 1.24 (ha79157c_0) 
+    outputs: (none)
+    ro-crate: generated
+
+== Checks
+PASS  fixture: run COMPLETE
+PASS  fixture: summary matches the hand-derived AC/AN/AF table
+PASS  failure: run ended in EXECUTOR_ERROR
+PASS  failure: no outputs published
+PASS  failure: run log (stdout/stderr) names the missing sample S99
+RESULT: 5 passed, 0 failed
+IDENTICAL  <local-sapporo>/results/realdata-final/JPT/summary.tsv
+IDENTICAL  <local-sapporo>/results/realdata-final/CEU/summary.tsv
+IDENTICAL  <local-sapporo>/results/realdata-final/combined/combined_results.tsv
+PASS: Nextflow results on Sapporo match the Snakemake reference.
+IDENTICAL  JPT/summary.tsv vs run-logs/2026-10-09_sapporo-only/JPT/summary.tsv (Snakemake on the AWS Sapporo host)
+IDENTICAL  CEU/summary.tsv vs run-logs/2026-10-09_sapporo-only/CEU/summary.tsv (Snakemake on the AWS Sapporo host)

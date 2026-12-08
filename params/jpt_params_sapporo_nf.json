@@ -1,0 +1,14 @@
+{
+  "workflow_type": "NFL",
+  "workflow_type_version": "DSL2",
+  "workflow_url": "file:snp-freq.nf",
+  "workflow_engine": "nextflow",
+  "workflow_engine_parameters": { "-profile": "conda" },
+  "workflow_params": {
+    "vcf": "/data/1000g/ALL.chr2_12_15.GRCh38.phased.vcf.gz",
+    "samples": "/data/1000g/jpt_samples.txt",
+    "regions": "/opt/wes-interop-demo/data/target_snps.bed",
+    "site_id": "JPT"
+  },
+  "tags": { "demo": "wes-interop", "population": "JPT", "dataset": "1000genomes-GRCh38" }
+}

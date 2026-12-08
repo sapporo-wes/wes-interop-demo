@@ -5,9 +5,11 @@ It runs the same three bcftools steps as three processes (`SUBSET`,
 `FILL_TAGS`, `QUERY`), takes the same parameters and writes the same
 `summary.tsv`.
 
-**Status (2026-12-08): validated by local execution only.** The tests below
-ran Nextflow on one workstation. The workflow has not been submitted to
-Sapporo or WESkit; see [WES integration](#wes-integration-not-yet-done).
+**Status (2026-12-09): validated by local execution and through a local
+Sapporo 2.2.5 server.** The tests below ran Nextflow on one workstation, and
+the same workflow was then submitted over the WES API to a Sapporo server on
+that workstation, set up like the demo host. It has not yet run on the AWS
+demo host or on WESkit; see [WES integration](#wes-integration).
 
 ## Files
 
@@ -202,37 +204,83 @@ config parsing, and the test runner reports the failures.
 - The docker profile was tested with Docker only; Apptainer/Singularity and
   the no-profile mode were not tested.
 
-## WES integration (not yet done)
+## WES integration
 
-Running this workflow through WES still needs, at least:
-
-**Both servers**
+### Request
 
 - Send `snp-freq.nf`, `nextflow.config` and `envs/bcftools-nf.yaml` as
-  `workflow_attachment` (the last with its `envs/` directory), with
-  `workflow_type` `NFL`, and the parameters as `workflow_params`.
-- Select a profile through `workflow_engine_parameters` (`-profile conda` or
-  `-profile docker`), and make sure the chosen tool source exists where the
-  tasks run.
-- Record the engine version that actually ran (for example from
-  `.nextflow.log` or the engine's stderr). The versions in `service-info` are
-  configuration values: the Sapporo-only and WESkit-only bundles in
-  `run-logs/` both show advertised Snakemake versions that differ from what
-  ran.
-- Add the WES request files (`params/*`) for Nextflow once a submission works.
+  `workflow_attachment`, the last with its `envs/` directory (the conda
+  directive looks for `envs/bcftools-nf.yaml` next to the workflow).
+- `workflow_type` `NFL`, `workflow_type_version` `DSL2`, `workflow_engine`
+  `nextflow`, and the workflow parameters as `workflow_params`.
+- Select the profile through `workflow_engine_parameters`, for example
+  `{"-profile": "conda"}`. Without a profile the tasks use whatever `bcftools`
+  is on the server's `PATH`; on the demo host that is Ubuntu's bcftools 1.19,
+  not the pinned 1.21.
+- `params/jpt_params_sapporo_nf.json` and `params/ceu_params_sapporo_nf.json`
+  are the Sapporo requests for the demo host. Apart from the workflow fields,
+  their `workflow_params` and `tags` are the same as those of the Snakemake
+  requests `params/*_params_sapporo.json`.
+- `scripts/submit_sapporo_nf.sh` submits both, keeps the client-side records
+  and compares the summaries with `example-results/`:
 
-**Sapporo** (2.2.5, as in `run-logs/2026-10-09_sapporo-only/`)
+  ```bash
+  SAPPORO_ENDPOINT=https://<sapporo-host> bash scripts/submit_sapporo_nf.sh
+  ```
 
-- Stock Sapporo runs `nextflow/nextflow:25.10.4` in Docker with the host's
-  Docker socket, and passes `-params-file` and `--outdir <run>/outputs`, which
-  matches `params.outdir`. That image has no conda, so this route needs
-  `-profile docker`, and the site's data directory must be mounted into the
-  Nextflow container at the same path.
-- The demo host ran workflows natively (`host-config/run.native.sh`), patched
-  for Snakemake only. Running Nextflow there needs an equivalent change
-  (native Nextflow and Java, conda for `-profile conda`).
+- Record the engine version that actually ran (`.nextflow.log`, or the first
+  line of the run's stdout). The versions in `service-info` are configuration
+  values: the Sapporo-only and WESkit-only bundles in `run-logs/` both show
+  advertised Snakemake versions that differ from what ran.
 
-**WESkit**
+### Sapporo
+
+**Tested on a local Sapporo 2.2.5 server (2026-12-09).** The server used the
+demo host's native executor (`run.native.sh`, see
+`run-logs/2026-10-09_sapporo-only/host-config/`). Its `run_nextflow` was
+replaced as well, so that Nextflow runs on the host like Snakemake does:
+
+```bash
+cd "${exe_dir}"
+env NXF_VER=25.10.4 NXF_ANSI_LOG=false NXF_DISABLE_CHECK_LATEST=true \
+  nextflow run "${exe_dir}/snp-freq.nf" <workflow_engine_parameters> \
+  -params-file "${wf_params}" --outdir "${outputs_dir}" -work-dir "${exe_dir}/work"
+```
+
+It ran with Nextflow 25.10.4 (the version stock Sapporo 2.2.5 runs and
+advertises), Java 21 and conda, through `-profile conda`. Each run built its
+own conda environment, which resolved to bcftools 1.21 and htslib 1.24, the
+same builds as the archived Snakemake runs. Results, submitted with
+`scripts/submit_sapporo_nf.sh` and the requests above with local data paths:
+
+- JPT and CEU: COMPLETE. Only `summary.tsv` is in the outputs. The JPT, CEU
+  and combined results are byte-identical to `example-results/`, and
+  therefore to the Snakemake run on the AWS Sapporo host in
+  `run-logs/2026-10-09_sapporo-only/`.
+- Fixture (`tests/nextflow/fixture/`): COMPLETE, and the summary matches the
+  hand-derived table in `tests/nextflow/expected/`.
+- A sample list with a sample that is not in the VCF: EXECUTOR_ERROR, no
+  outputs, and the run log names the missing sample.
+
+The input VCF for JPT and CEU was the 203-sample VCF that
+`tests/nextflow/run_tests.sh` builds from the archived genotypes, not the full
+1000 Genomes cohort VCF. The record is in
+`tests/nextflow/reports/2026-12-09/sapporo-local.txt`.
+
+Notes:
+
+- Stock Sapporo's `run_nextflow` runs `nextflow/nextflow:25.10.4` in Docker
+  with the host's Docker socket. That image has no conda, so stock Sapporo
+  would need `-profile docker`, the data directories mounted into the
+  Nextflow container at the same paths, and a `workflow_url` without the
+  `file:` prefix (the native executor strips it; the stock one passes it to
+  Nextflow as is). This route has not been tested.
+- When Docker is on the server's `PATH`, Sapporo's RO-Crate step runs extra
+  containers (MultiQC, tataki) on the run directory. The demo host has no
+  Docker, so the local server was given a `docker` that always fails, and the
+  crates were generated without them, as on the demo host.
+
+### WESkit
 
 - Its `service-info` lists Nextflow 23.04.1 (`NFL`). Locally, 23.04.1 passes
   the tests, but which Nextflow the worker runs is not known until a run

@@ -25,6 +25,9 @@ and `tests/nextflow/output/snakemake-conda`; the first call builds them.
 `reports/2026-12-08/` keeps the `report.txt` of the runs behind the tested
 versions listed in `docs/nextflow.md` (local paths replaced by `<repo>`),
 and the explicit package list of the conda env those runs used.
+`reports/2026-12-09/sapporo-local.txt` records the runs through a local
+Sapporo 2.2.5 server (see "WES integration" in `docs/nextflow.md`). Those runs
+are not made by `run_tests.sh`.
 
 ## Fixture
 

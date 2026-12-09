@@ -13,6 +13,7 @@ conda env create -p ./snp-freq-test-env -f tests/nextflow/test-env.yaml
 conda activate ./snp-freq-test-env
 bash tests/nextflow/run_tests.sh                      # conda profile, default Nextflow
 NF_PROFILE=docker bash tests/nextflow/run_tests.sh    # bcftools from the container
+NF_PROFILE=none bash tests/nextflow/run_tests.sh      # no -profile (conda, the default)
 NXF_VER=25.10.4 bash tests/nextflow/run_tests.sh      # another Nextflow version
 ```
 
@@ -22,12 +23,14 @@ Nextflow log, work directory and `results/`. It exits non-zero if any check
 fails. The conda environments are cached in `tests/nextflow/output/conda-cache`
 and `tests/nextflow/output/snakemake-conda`; the first call builds them.
 
-`reports/2026-12-08/` keeps the `report.txt` of the runs behind the tested
-versions listed in `docs/nextflow.md` (local paths replaced by `<repo>`),
-and the explicit package list of the conda env those runs used.
-`reports/2026-12-09/sapporo-local.txt` records the runs through a local
-Sapporo 2.2.5 server (see "WES integration" in `docs/nextflow.md`). Those runs
-are not made by `run_tests.sh`.
+`reports/2026-12-09/` keeps the `report.txt` of the runs behind the tested
+versions listed in `docs/nextflow.md` (local paths replaced by `<repo>`).
+`reports/2026-12-08/` has those of the previous version of the workflow (31
+checks, before `bcftools_env` and the conda default), and the explicit
+package list of the conda env, which is unchanged.
+`reports/2026-12-09/sapporo-local.txt` and `weskit-local.txt` record runs
+through local Sapporo and WESkit servers (see "WES integration" in
+`docs/nextflow.md`). Those runs are not made by `run_tests.sh`.
 
 ## Fixture
 
@@ -71,7 +74,8 @@ copy of the BED without `chr`.
 2. **Nextflow runs**, each in a fresh launch directory, work directory and
    outdir, without `-resume`: fixture with chr VCF + chr BED (twice), plain VCF
    + chr BED, chr VCF + plain BED; a failing run; JPT and CEU on the merged
-   real VCF with their sample lists.
+   real VCF with their sample lists; and the fixture launched as WESkit
+   launches it (see 8).
 3. **Independent expected values.** `check_summary.py check`: exact header
    `#SNP_ID REF ALT AC AN AF SITE`; exactly the target SNPs, no duplicates and
    no off-target rows; REF/ALT as expected; AC and AN exactly equal;
@@ -85,6 +89,13 @@ copy of the BED without `chr`.
 7. **Cross-workflow.** `snp-freq.smk` (Snakemake with `--use-conda`, its own
    `envs/bcftools.yaml`) runs on the same five inputs; each `summary.tsv` is
    byte-identical to the Nextflow one.
+
+8. **WES-style launch.** `snp-freq.nf`, `nextflow.config` and
+   `bcftools-nf.yaml` side by side in the launch directory with no `envs/`
+   (WESkit flattens attachment names), parameters in a `-params-file` with
+   `bcftools_env: bcftools-nf.yaml`, and no `-profile`: the run succeeds, the
+   summary matches the hand-derived values, and all three tasks ran in a conda
+   env. This run uses conda whatever `NF_PROFILE` is.
 
 Checks 3 and 7 are kept apart: check 3 compares against values derived
 without either workflow, check 7 only compares the workflows with each other.

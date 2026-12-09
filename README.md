@@ -23,7 +23,7 @@ The primary workflow is **Snakemake** (`workflow/snp-freq.smk`), used because WE
 
 A CWL equivalent (`workflow/snp-freq.cwl` + `workflow/tools/`) is kept as reference.
 
-A **Nextflow** DSL2 version (`workflow/snp-freq.nf`, profiles in `workflow/nextflow.config`) runs the same three steps; in local tests its `summary.tsv` is byte-identical to that of `snp-freq.smk`. It has not yet been run through Sapporo or WESkit. See [docs/nextflow.md](docs/nextflow.md).
+A **Nextflow** DSL2 version (`workflow/snp-freq.nf`, settings in `workflow/nextflow.config`) runs the same three steps; in local tests its `summary.tsv` is byte-identical to that of `snp-freq.smk`. It has run through local Sapporo and WESkit servers with byte-identical results, but not yet on the demo host or the German site's WESkit. See [docs/nextflow.md](docs/nextflow.md).
 
 ## Repository structure
 

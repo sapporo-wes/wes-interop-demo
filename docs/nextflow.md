@@ -5,19 +5,25 @@ It runs the same three bcftools steps as three processes (`SUBSET`,
 `FILL_TAGS`, `QUERY`), takes the same parameters and writes the same
 `summary.tsv`.
 
-**Status (2026-12-09): validated by local execution and through a local
-Sapporo 2.2.5 server.** The tests below ran Nextflow on one workstation, and
-the same workflow was then submitted over the WES API to a Sapporo server on
-that workstation, set up like the demo host. It has not yet run on the AWS
-demo host or on WESkit; see [WES integration](#wes-integration).
+**Status (2026-12-09): validated by local execution and through local
+Sapporo and WESkit servers.** The tests below ran Nextflow on one
+workstation. The same workflow was then submitted over the WES API to a
+Sapporo 2.2.5 server set up like the demo host and to a WESkit server with the
+configuration of the German site's Helm chart, both on that workstation. It
+has not yet run on the AWS demo host or on the German site's WESkit; see
+[WES integration](#wes-integration).
 
 ## Files
 
 ```
 workflow/snp-freq.nf             the workflow
-workflow/nextflow.config         profiles: conda, docker
-workflow/envs/bcftools-nf.yaml   conda env for the conda profile (bcftools 1.21, htslib 1.24)
-tests/nextflow/                  fixture, expected values, checker, test runner
+workflow/nextflow.config         conda by default; profile docker
+workflow/envs/bcftools-nf.yaml   conda env for bcftools (bcftools 1.21, htslib 1.24)
+tests/nextflow/                  fixture, expected values, checker, test runner, reports
+params/*_sapporo_nf.json         WES requests for Sapporo (JPT, CEU)
+params/*_weskit_nf.json          WES requests for WESkit (JPT, CEU)
+scripts/submit_sapporo_nf.sh     submit both requests to Sapporo, record and compare
+scripts/submit_weskit_nf.sh      the same for WESkit
 ```
 
 ## Prerequisites
@@ -26,13 +32,17 @@ tests/nextflow/                  fixture, expected values, checker, test runner
   does not start on Java 21 ("Unsupported class file major version 65"); it
   was tested on Java 11 through `NXF_JAVA_HOME`. Nextflow 25.10 needs Java 17
   or later.
-- bcftools, provided in one of three ways:
-  - `-profile conda`: conda on `PATH`; Nextflow builds the env from
-    `workflow/envs/bcftools-nf.yaml` on first use.
+- bcftools, provided in one of two ways:
+  - by default (or `-profile conda`): conda on `PATH`; Nextflow builds the
+    env from the file named by `bcftools_env`
+    (`workflow/envs/bcftools-nf.yaml`) on first use.
   - `-profile docker`: Docker; tasks run in
     `quay.io/biocontainers/bcftools:1.21--h3a4d415_1`.
-  - no profile: bcftools 1.21 (with its `fill-tags` plugin) on `PATH`.
-    This mode was not tested.
+
+  Conda is the default rather than a profile only because not every WES
+  server lets a client choose a profile (see [WESkit](#weskit)). To use a
+  bcftools already on `PATH`, set `conda.enabled = false` in a config of
+  your own (`-c`); this was not tested.
 
 ## Run locally
 
@@ -43,7 +53,7 @@ and runs the workflow on it:
 out=$(mktemp -d)
 bgzip -c tests/nextflow/fixture/fixture.vcf > "$out/fixture.vcf.gz"
 tabix -p vcf "$out/fixture.vcf.gz"
-nextflow run workflow/snp-freq.nf -profile conda -work-dir "$out/work" \
+nextflow run workflow/snp-freq.nf -work-dir "$out/work" \
   --vcf "$out/fixture.vcf.gz" \
   --samples tests/nextflow/fixture/samples.txt \
   --regions data/target_snps.bed \
@@ -64,7 +74,7 @@ rs1426654	A	G	9	10	0.9	TEST
 On a site's real data, for example the JPT site:
 
 ```bash
-nextflow run workflow/snp-freq.nf -profile conda \
+nextflow run workflow/snp-freq.nf \
   --vcf /data/1000g/ALL.chr2_12_15.GRCh38.phased.vcf.gz \
   --samples /data/1000g/jpt_samples.txt \
   --regions data/target_snps.bed \
@@ -73,7 +83,7 @@ nextflow run workflow/snp-freq.nf -profile conda \
 ```
 
 The parameters can also come from a JSON or YAML file with `-params-file`,
-which is how Sapporo passes `workflow_params`.
+which is how Sapporo and WESkit pass `workflow_params`.
 
 ## Parameters
 
@@ -84,6 +94,7 @@ which is how Sapporo passes `workflow_params`.
 | `regions` | yes | BED file of target SNPs (0-based start); column 4 is the SNP ID. `chr`-prefixed or plain contig names. |
 | `site_id` | yes | label written to the `SITE` column; letters, digits, `.`, `_`, `-`. |
 | `outdir` | no | directory that receives `summary.tsv` (default `results`). |
+| `bcftools_env` | no | conda environment file for bcftools (default `envs/bcftools-nf.yaml`). A relative path is taken relative to the directory of `snp-freq.nf`, as Snakemake does for the `bcftools_env` key of `snp-freq.smk`. Through WESkit, which flattens attachment names, attach the file as `bcftools-nf.yaml` and set `bcftools_env` to `bcftools-nf.yaml`. |
 
 ## Output
 
@@ -114,7 +125,9 @@ Around it:
 2. `site_id` must match `[A-Za-z0-9._-]+`, because it is written into a shell
    command. `snp-freq.smk` does not check it.
 3. A `.csi` index is accepted as well as `.tbi`.
-4. There is no `bcftools_env` parameter: the profile chooses the environment.
+4. The conda environment is used by default; `-profile docker` switches to
+   a container instead. `snp-freq.smk` uses conda only when the engine is
+   given `--use-conda`.
 5. The contig style is read from the first `##contig` header line, as in
    `snp-freq.smk`, but the header is read to the end instead of stopping
    early. Under `pipefail`, stopping early could fail a run when the header is
@@ -130,6 +143,7 @@ conda env create -p ./snp-freq-test-env -f tests/nextflow/test-env.yaml
 conda activate ./snp-freq-test-env
 bash tests/nextflow/run_tests.sh                     # conda profile
 NF_PROFILE=docker bash tests/nextflow/run_tests.sh   # docker profile
+NF_PROFILE=none bash tests/nextflow/run_tests.sh     # no -profile (conda default)
 NXF_VER=25.10.4 bash tests/nextflow/run_tests.sh     # a given Nextflow version
 NXF_VER=23.04.1 NXF_JAVA_HOME=/usr/lib/jvm/java-11-openjdk-amd64 \
   bash tests/nextflow/run_tests.sh                   # 23.04.1 needs Java <= 20
@@ -137,31 +151,44 @@ NXF_VER=23.04.1 NXF_JAVA_HOME=/usr/lib/jvm/java-11-openjdk-amd64 \
 
 The fixture, the checks and the AF tolerance (1e-6) are described in
 [`tests/nextflow/README.md`](../tests/nextflow/README.md). In short, each call
-runs Nextflow seven times (synthetic fixture with both contig conventions,
-a repeat in a fresh work directory, a deliberate failure, and JPT and CEU on
-real 1000 Genomes genotypes), checks the results against values derived
+runs Nextflow eight times (synthetic fixture with both contig conventions,
+a repeat in a fresh work directory, a deliberate failure, JPT and CEU on
+real 1000 Genomes genotypes, and the fixture launched the way WESkit launches
+it), checks the results against values derived
 without either workflow, compares the real-data results with the archived
 Sapporo-only run, and runs `snp-freq.smk` on the same inputs for a
 byte-for-byte comparison. The runner exits non-zero if any check fails.
 
 ### Tested versions
 
-Run on 2026-12-08 on one workstation (Ubuntu 24.04.5, Linux 6.8, x86_64)
-with the final code of this branch. Every combination passed all 31 checks.
+Run on 2026-12-09 on one workstation (Ubuntu 24.04.5, Linux 6.8, x86_64)
+with the code of commit `334be54`. Every combination passed all 34 checks.
 
 | Profile | Nextflow | Java | bcftools in the tasks | Result |
 |---|---|---|---|---|
-| conda  | 23.04.1 build 5866  | OpenJDK 11.0.32 | 1.21 + htslib 1.24 | 31/31 |
-| conda  | 24.10.5 build 5935  | OpenJDK 21.0.12 | 1.21 + htslib 1.24 | 31/31 |
-| conda  | 25.10.4 build 11173 | OpenJDK 21.0.12 | 1.21 + htslib 1.24 | 31/31 |
-| docker | 23.04.1 build 5866  | OpenJDK 11.0.32 | 1.21 + htslib 1.21 | 31/31 |
-| docker | 24.10.5 build 5935  | OpenJDK 21.0.12 | 1.21 + htslib 1.21 | 31/31 |
-| docker | 25.10.4 build 11173 | OpenJDK 21.0.12 | 1.21 + htslib 1.21 | 31/31 |
+| conda  | 23.04.1 build 5866  | OpenJDK 11.0.32 | 1.21 + htslib 1.24 | 34/34 |
+| conda  | 24.10.5 build 5935  | OpenJDK 21.0.12 | 1.21 + htslib 1.24 | 34/34 |
+| conda  | 25.04.3 build 5949  | OpenJDK 21.0.12 | 1.21 + htslib 1.24 | 34/34 |
+| conda  | 25.10.4 build 11173 | OpenJDK 21.0.12 | 1.21 + htslib 1.24 | 34/34 |
+| docker | 23.04.1 build 5866  | OpenJDK 11.0.32 | 1.21 + htslib 1.21 | 34/34 |
+| docker | 24.10.5 build 5935  | OpenJDK 21.0.12 | 1.21 + htslib 1.21 | 34/34 |
+| docker | 25.04.3 build 5949  | OpenJDK 21.0.12 | 1.21 + htslib 1.21 | 34/34 |
+| docker | 25.10.4 build 11173 | OpenJDK 21.0.12 | 1.21 + htslib 1.21 | 34/34 |
+| none   | 23.04.1 build 5866  | OpenJDK 11.0.32 | 1.21 + htslib 1.24 | 34/34 |
+| none   | 25.04.3 build 5949  | OpenJDK 21.0.12 | 1.21 + htslib 1.24 | 34/34 |
+| none   | 25.10.4 build 11173 | OpenJDK 21.0.12 | 1.21 + htslib 1.24 | 34/34 |
 
-- conda profile: conda 26.3.2. The env from `envs/bcftools-nf.yaml` resolved
+- 25.04.3 is the Nextflow in the WESkit image (see [WESkit](#weskit));
+  25.10.4 is the one stock Sapporo 2.2.5 runs; 23.04.1 is what WESkit's
+  `service-info` advertises.
+- `none` runs without `-profile`, so conda comes from the default in
+  `nextflow.config`. In every suite, the WES-style run (check 8) also runs
+  without a profile.
+- conda: conda 26.3.2. The env from `envs/bcftools-nf.yaml` resolved
   to bcftools 1.21 `h3a4d415_1` and htslib 1.24 `ha79157c_0` (bioconda), the
   same builds as in the archived Snakemake runs; the full package list is in
-  `tests/nextflow/reports/2026-12-08/conda-bcftools-nf-env.explicit.txt`.
+  `tests/nextflow/reports/2026-12-08/conda-bcftools-nf-env.explicit.txt` and
+  was the same on 2026-12-09.
 - docker profile: Docker 29.9.2, image
   `quay.io/biocontainers/bcftools:1.21--h3a4d415_1`
   (`sha256:e32f39e2c692c4a6ec8ba4a48b1f9b5b6c01616aba46affdaca0b943014e794e`).
@@ -174,14 +201,16 @@ with the final code of this branch. Every combination passed all 31 checks.
 - `nextflow lint` (25.10.4) reports no errors or warnings for `snp-freq.nf`
   and `nextflow.config`.
 
-The report of each run is in `tests/nextflow/reports/2026-12-08/`.
-Nextflow 23.04.1 does not start on Java 21; on that JVM every run fails at
-config parsing, and the test runner reports the failures.
+The report of each run is in `tests/nextflow/reports/2026-12-09/`; those of
+the previous version of the workflow (31 checks) are in
+`tests/nextflow/reports/2026-12-08/`. Nextflow 23.04.1 does not start on
+Java 21; on that JVM every run fails at config parsing, and the test runner
+reports the failures.
 
 ## Limitations
 
-- **No WES execution yet.** Nothing here shows that Sapporo or WESkit can run
-  the workflow.
+- **WES execution was tested on local servers only.** See
+  [WES integration](#wes-integration) for what that covers.
 - **The real-data test uses archived genotypes, not the cohort VCF.** Its
   input is the `subset.raw.vcf.gz` of the JPT and CEU runs in
   `run-logs/2026-10-09_sapporo-only/` (checked against their recorded
@@ -201,37 +230,45 @@ config parsing, and the test runner reports the failures.
 - **Contig names**: only the `chr` prefix is reconciled, judged from the
   first `##contig` line. A VCF that mixes styles, or names such as `chrM`
   vs `MT`, is not handled.
-- The docker profile was tested with Docker only; Apptainer/Singularity and
-  the no-profile mode were not tested.
+- The docker profile was tested with Docker only; Apptainer/Singularity was
+  not tested, nor was running with conda turned off and bcftools on `PATH`.
 
 ## WES integration
 
 ### Request
 
-- Send `snp-freq.nf`, `nextflow.config` and `envs/bcftools-nf.yaml` as
-  `workflow_attachment`, the last with its `envs/` directory (the conda
-  directive looks for `envs/bcftools-nf.yaml` next to the workflow).
-- `workflow_type` `NFL`, `workflow_type_version` `DSL2`, `workflow_engine`
-  `nextflow`, and the workflow parameters as `workflow_params`.
-- Select the profile through `workflow_engine_parameters`, for example
-  `{"-profile": "conda"}`. Without a profile the tasks use whatever `bcftools`
-  is on the server's `PATH`; on the demo host that is Ubuntu's bcftools 1.19,
-  not the pinned 1.21.
-- `params/jpt_params_sapporo_nf.json` and `params/ceu_params_sapporo_nf.json`
-  are the Sapporo requests for the demo host. Apart from the workflow fields,
-  their `workflow_params` and `tags` are the same as those of the Snakemake
-  requests `params/*_params_sapporo.json`.
-- `scripts/submit_sapporo_nf.sh` submits both, keeps the client-side records
-  and compares the summaries with `example-results/`:
+The same request works on both servers; only the data paths and the
+`workflow_type_version` label differ.
+
+- Attach `snp-freq.nf`, `nextflow.config` and `envs/bcftools-nf.yaml`, the
+  last as `bcftools-nf.yaml` at the top level, and set `bcftools_env` to
+  `bcftools-nf.yaml`. WESkit stores attachments under flattened names
+  (`envs/bcftools-nf.yaml` would become `envs_bcftools-nf.yaml`); Sapporo keeps
+  directories, but the flat form works on both.
+- `workflow_type` `NFL`, `workflow_url` `file:snp-freq.nf`, the workflow
+  parameters as `workflow_params`, and no `workflow_engine_parameters`
+  (`{}`): conda is the default in `nextflow.config`, and WESkit does not let a
+  client choose a profile anyway. `workflow_type_version` is `DSL2` for Sapporo
+  and `23.04.1` for WESkit, the only values their `service-info` lists.
+- Requests: `params/{jpt,ceu}_params_sapporo_nf.json` for the demo host and
+  `params/{jpt,ceu}_params_weskit_nf.json` for the German site, with the data
+  paths of the October runs. Their `workflow_params` and `tags` are those of
+  the Snakemake requests, with `bcftools_env` naming the Nextflow env file.
+- `scripts/submit_sapporo_nf.sh` and `scripts/submit_weskit_nf.sh` submit JPT
+  and then CEU, keep the client-side records (request files and checksums,
+  POST response, status trace, run log, summary; for WESkit also
+  `.nextflow.log`), aggregate, and compare with `example-results/`:
 
   ```bash
   SAPPORO_ENDPOINT=https://<sapporo-host> bash scripts/submit_sapporo_nf.sh
+  WESKIT_ENDPOINT=https://<weskit-host> WESKIT_CACERT=<ca.crt> bash scripts/submit_weskit_nf.sh
   ```
 
 - Record the engine version that actually ran (`.nextflow.log`, or the first
   line of the run's stdout). The versions in `service-info` are configuration
   values: the Sapporo-only and WESkit-only bundles in `run-logs/` both show
-  advertised Snakemake versions that differ from what ran.
+  advertised Snakemake versions that differ from what ran, and the WESkit image
+  runs Nextflow 25.04.3 while advertising 23.04.1.
 
 ### Sapporo
 
@@ -248,10 +285,10 @@ env NXF_VER=25.10.4 NXF_ANSI_LOG=false NXF_DISABLE_CHECK_LATEST=true \
 ```
 
 It ran with Nextflow 25.10.4 (the version stock Sapporo 2.2.5 runs and
-advertises), Java 21 and conda, through `-profile conda`. Each run built its
-own conda environment, which resolved to bcftools 1.21 and htslib 1.24, the
-same builds as the archived Snakemake runs. Results, submitted with
-`scripts/submit_sapporo_nf.sh` and the requests above with local data paths:
+advertises), Java 21 and conda. Each run built its own conda environment,
+which resolved to bcftools 1.21 and htslib 1.24, the same builds as the
+archived Snakemake runs. With `scripts/submit_sapporo_nf.sh` and the requests
+above, data paths changed to local ones:
 
 - JPT and CEU: COMPLETE. Only `summary.tsv` is in the outputs. The JPT, CEU
   and combined results are byte-identical to `example-results/`, and
@@ -262,10 +299,7 @@ same builds as the archived Snakemake runs. Results, submitted with
 - A sample list with a sample that is not in the VCF: EXECUTOR_ERROR, no
   outputs, and the run log names the missing sample.
 
-The input VCF for JPT and CEU was the 203-sample VCF that
-`tests/nextflow/run_tests.sh` builds from the archived genotypes, not the full
-1000 Genomes cohort VCF. The record is in
-`tests/nextflow/reports/2026-12-09/sapporo-local.txt`.
+Record: `tests/nextflow/reports/2026-12-09/sapporo-local.txt`.
 
 Notes:
 
@@ -282,11 +316,50 @@ Notes:
 
 ### WESkit
 
-- Its `service-info` lists Nextflow 23.04.1 (`NFL`). Locally, 23.04.1 passes
-  the tests, but which Nextflow the worker runs is not known until a run
-  records it.
-- Unknown so far: how WESkit passes `workflow_params` and engine options to
-  Nextflow, whether it reads `nextflow.config` from the attachments, whether
-  its worker has conda or Docker, and which files its outputs endpoint
-  serves. Without an `outdir` from the server, the summary is written to
-  `results/summary.tsv` in the run directory.
+**Tested on a local WESkit server (2026-12-09).** The server ran the current
+WESkit image (`registry.gitlab.com/one-touch-pipeline/weskit/api:latest`,
+`sha256:43805ef5…`, built 2026-12-03) as REST server, submission and
+monitoring workers and scheduler, with MongoDB and Redis, executor `local`, no
+login. Its engine configuration was copied from `example-values.yaml` of the
+weskit-0.2.0 Helm chart, the chart of the German site's October run; its
+`service-info` lists the same NFL versions and client-settable engine
+parameters as `run-logs/2026-10-01_weskit-only/service-info.json`. The data
+were placed at the paths of that run, so the WESkit requests above were sent
+unchanged with `scripts/submit_weskit_nf.sh`.
+
+- JPT and CEU: COMPLETE. `results/summary.tsv` of both, and the combined
+  result, are byte-identical to `example-results/` and to the Snakemake
+  WESkit-only run in `run-logs/2026-10-01_weskit-only/`.
+- Fixture: COMPLETE, and the summary matches the hand-derived table.
+- Missing sample: EXECUTOR_ERROR, no `results/summary.tsv`, and
+  `.nextflow.log` names the missing sample.
+- A request with the engine parameter `profile` is refused with HTTP 400
+  ("Parameter frozenset({'profile'}) is forbidden").
+
+Record: `tests/nextflow/reports/2026-12-09/weskit-local.txt`.
+
+What WESkit does with the request:
+
+- It runs `nextflow -Djava.io.tmpdir=/tmp run snp-freq.nf -params-file
+  config.yaml -with-trace -with-timeline -with-dag -with-report -w ./` in the
+  run directory, where the attachments are. `nextflow.config` is read from
+  there. The image has Nextflow 25.04.3, Java 17 and conda 26.1.1; the
+  `23.04.1` in the request only selects the engine configuration. The conda
+  env resolved to bcftools 1.21 and htslib 1.24, as on Sapporo.
+- It does not pass `--outdir`, so the summary is `results/summary.tsv` in the
+  run directory, served at `/weskit/v1/runs/<run_id>/outputs/results/summary.tsv`.
+- Its outputs endpoint serves every file it lists for the run, and with the
+  work directory being the run directory that includes the task directories:
+  the intermediate VCFs with per-sample genotypes and the conda env (about
+  6,600 files per run). The same was true of the Snakemake run in October.
+  The engine's stdout and stderr (`.weskit/<time>/`) are not listed and stay
+  in the run directory; `.nextflow.log` is listed.
+- A request refused for a forbidden engine parameter still returns a
+  `run_id`, and that run stays in INITIALIZING.
+- Concurrent runs on one worker may race on the conda package cache while
+  they create the env, as noted for the October run; the submit script runs
+  JPT and CEU one after the other.
+
+The German site's deployment may differ from this one (chart values, image
+version, executor). Its run should record the image digest, `service-info`
+and `.nextflow.log`.

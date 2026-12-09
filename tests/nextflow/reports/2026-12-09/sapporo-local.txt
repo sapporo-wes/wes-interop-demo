@@ -1,8 +1,9 @@
 Local Sapporo rehearsal of snp-freq.nf
-generated: 2026-12-08T23:43:54Z
-repo commit: a6d2c105016fe46d7e98abb6f5c7fc606fa3d460 (feat/nextflow-snp-frequency)
-workflow/ as in this commit; the requests (params/*_sapporo_nf.json) and
-scripts/submit_sapporo_nf.sh were added in the commit that adds this record.
+generated: 2026-12-09T13:12:39Z
+repo commit: 334be54a0742b2f5f59ac3ab6c28e03e822679a5 (feat/nextflow-snp-frequency)
+workflow/, params/*_sapporo_nf.json and scripts/submit_sapporo_nf.sh as in this commit.
+Earlier version of this record (requests with -profile conda and envs/ in the
+attachment path): commit 9ae55b0.
 
 == Inputs
 JPT/CEU: the 203-sample VCF that tests/nextflow/run_tests.sh builds from the
@@ -45,27 +46,27 @@ executor: run.native.sh built from the demo host's provision.sh; run_nextflow:
     }
 
 == Runs
-realdata-final/JPT: run a41b8967-dafe-4825-9a8a-f998b2d2fadf
-    state COMPLETE, exit code 0, 2026-12-08T23:42:10Z -> 2026-12-08T23:42:32
-    engine params: -profile conda
+realdata-v2/JPT: run 1602bbf6-4624-4038-b558-649e241e2b92
+    state COMPLETE, exit code 0, 2026-12-09T13:10:59Z -> 2026-12-09T13:11:21
+    engine params: ''; attachments: bcftools-nf.yaml nextflow.config snp-freq.nf
     nextflow 25.10.4; bcftools 1.21 (h3a4d415_1) htslib 1.24 (ha79157c_0) 
     outputs: summary.tsv
     ro-crate: generated
-realdata-final/CEU: run de2fb283-6e0b-450d-876c-17662cbc213d
-    state COMPLETE, exit code 0, 2026-12-08T23:42:40Z -> 2026-12-08T23:43:02
-    engine params: -profile conda
+realdata-v2/CEU: run e5dcdea9-b77b-4e4d-95a6-ac7b70ff792e
+    state COMPLETE, exit code 0, 2026-12-09T13:11:29Z -> 2026-12-09T13:11:51
+    engine params: ''; attachments: bcftools-nf.yaml nextflow.config snp-freq.nf
     nextflow 25.10.4; bcftools 1.21 (h3a4d415_1) htslib 1.24 (ha79157c_0) 
     outputs: summary.tsv
     ro-crate: generated
-extra/fixture: run 41bd04a1-80ea-4673-b5b8-5614da98dd20
-    state COMPLETE, exit code 0, 2026-12-08T23:41:17Z -> 2026-12-08T23:41:39
-    engine params: -profile conda
+extra/fixture: run d8a9ab83-ec9a-4496-8750-4269953d309d
+    state COMPLETE, exit code 0, 2026-12-09T13:09:49Z -> 2026-12-09T13:10:12
+    engine params: ''; attachments: bcftools-nf.yaml nextflow.config snp-freq.nf
     nextflow 25.10.4; bcftools 1.21 (h3a4d415_1) htslib 1.24 (ha79157c_0) 
     outputs: summary.tsv
     ro-crate: generated
-extra/failure: run 410e2e04-88eb-4c53-9171-84aaaee57025
-    state EXECUTOR_ERROR, exit code 1, 2026-12-08T23:41:42Z -> 2026-12-08T23:42:01
-    engine params: -profile conda
+extra/failure: run 5b42b735-f041-44ce-b00c-17a6bef43e7e
+    state EXECUTOR_ERROR, exit code 1, 2026-12-09T13:10:14Z -> 2026-12-09T13:10:34
+    engine params: ''; attachments: bcftools-nf.yaml nextflow.config snp-freq.nf
     nextflow 25.10.4; bcftools 1.21 (h3a4d415_1) htslib 1.24 (ha79157c_0) 
     outputs: (none)
     ro-crate: generated
@@ -77,9 +78,9 @@ PASS  failure: run ended in EXECUTOR_ERROR
 PASS  failure: no outputs published
 PASS  failure: run log (stdout/stderr) names the missing sample S99
 RESULT: 5 passed, 0 failed
-IDENTICAL  <local-sapporo>/results/realdata-final/JPT/summary.tsv
-IDENTICAL  <local-sapporo>/results/realdata-final/CEU/summary.tsv
-IDENTICAL  <local-sapporo>/results/realdata-final/combined/combined_results.tsv
+IDENTICAL  <local-sapporo>/results/realdata-v2/JPT/summary.tsv
+IDENTICAL  <local-sapporo>/results/realdata-v2/CEU/summary.tsv
+IDENTICAL  <local-sapporo>/results/realdata-v2/combined/combined_results.tsv
 PASS: Nextflow results on Sapporo match the Snakemake reference.
 IDENTICAL  JPT/summary.tsv vs run-logs/2026-10-09_sapporo-only/JPT/summary.tsv (Snakemake on the AWS Sapporo host)
 IDENTICAL  CEU/summary.tsv vs run-logs/2026-10-09_sapporo-only/CEU/summary.tsv (Snakemake on the AWS Sapporo host)

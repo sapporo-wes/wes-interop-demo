@@ -1,0 +1,62 @@
+Local WESkit rehearsal of snp-freq.nf
+generated: 2026-12-09T13:13:31Z
+repo commit: 334be54a0742b2f5f59ac3ab6c28e03e822679a5 (feat/nextflow-snp-frequency)
+workflow/, params/*_weskit_nf.json and scripts/submit_weskit_nf.sh as in this commit.
+
+== Server
+image: registry.gitlab.com/one-touch-pipeline/weskit/api:latest sha256:43805ef5d7bb7a055f61af9d3d131c6b2b8980685acb79f684f3e5f899884332 created 2026-12-03T12:55:30.356218702Z
+  in the image: version 25.04.3 build 5949; openjdk version "17.0.14-internal" 2025-01-21; conda 26.1.1; snakemake 9.16.3
+services: REST (uwsgi), submission worker, monitoring worker, celery beat, MongoDB 5.0.6,
+  Redis 6.2.6, on one Docker network; executor "local"; login and TLS off. Containers run
+  as the image's user (weskit, uid 35671).
+config: static part from WESkit's tests/weskit.yaml; workflow_engines copied from
+  example-values.yaml of the weskit-0.2.0 Helm chart (the chart of the October run).
+service-info: NFL 23.04.1-singularity, 23.04.1; NFL 23.04.1 engine parameters a client may set: accounting-name, job-name, group, queue, trace, timeline, graph, report
+data: /workflows/wes-interop-demo/data/1000g/ALL.chr2_12_15.GRCh38.phased.vcf.gz is the
+  203-sample VCF that tests/nextflow/run_tests.sh builds from the archived JPT/CEU
+  genotypes (run-logs/2026-10-09_sapporo-only), with jpt_samples.txt and ceu_samples.txt
+  (104 and 99 samples) and data/target_snps.bed, at the paths of the October WESkit run,
+  so params/{jpt,ceu}_params_weskit_nf.json were sent unchanged. Fixture runs used
+  tests/nextflow/fixture/ under /workflows/fixture/.
+
+== Runs
+realdata-final/JPT: run 03b44a49-eca0-41d6-978b-4bf737dd2d46
+    state COMPLETE, exit code 0, 2026-12-09T13:09:49.442831 -> 2026-12-09T13:10:15.109000
+    command: nextflow -Djava.io.tmpdir=/tmp run snp-freq.nf -params-file config.yaml -with-trace -with-timeline -with-dag -with-report -w ./
+    attachments in the run directory: bcftools-nf.yaml nextflow.config snp-freq.nf
+    nextflow 25.04.3 (from .nextflow.log); bcftools 1.21 (h3a4d415_1) htslib 1.24 (ha79157c_0) 
+    outputs listed by WESkit: 6608 files, 5 of them intermediate VCFs (per-sample genotypes); results/: results/summary.tsv
+realdata-final/CEU: run 629d561e-ac1d-4602-a969-bb310386185d
+    state COMPLETE, exit code 0, 2026-12-09T13:10:19.896718 -> 2026-12-09T13:10:44.987000
+    command: nextflow -Djava.io.tmpdir=/tmp run snp-freq.nf -params-file config.yaml -with-trace -with-timeline -with-dag -with-report -w ./
+    attachments in the run directory: bcftools-nf.yaml nextflow.config snp-freq.nf
+    nextflow 25.04.3 (from .nextflow.log); bcftools 1.21 (h3a4d415_1) htslib 1.24 (ha79157c_0) 
+    outputs listed by WESkit: 6608 files, 5 of them intermediate VCFs (per-sample genotypes); results/: results/summary.tsv
+extra/fixture: run 119afc50-785e-4335-a2d8-42e7f1d596e8
+    state COMPLETE, exit code 0, 2026-12-09T13:08:37.392788 -> 2026-12-09T13:09:02.139000
+    command: nextflow -Djava.io.tmpdir=/tmp run snp-freq.nf -params-file config.yaml -with-trace -with-timeline -with-dag -with-report -w ./
+    attachments in the run directory: bcftools-nf.yaml nextflow.config snp-freq.nf
+    nextflow 25.04.3 (from .nextflow.log); bcftools 1.21 (h3a4d415_1) htslib 1.24 (ha79157c_0) 
+    outputs listed by WESkit: 6608 files, 5 of them intermediate VCFs (per-sample genotypes); results/: results/summary.tsv
+extra/failure: run 70aa0bff-c8a9-4c06-83bb-f4b6e4780f56
+    state EXECUTOR_ERROR, exit code 1, 2026-12-09T13:09:02.870627 -> 2026-12-09T13:09:24.358000
+    command: nextflow -Djava.io.tmpdir=/tmp run snp-freq.nf -params-file config.yaml -with-trace -with-timeline -with-dag -with-report -w ./
+    attachments in the run directory: bcftools-nf.yaml nextflow.config snp-freq.nf
+    nextflow 25.04.3 (from .nextflow.log); bcftools 1.21 (h3a4d415_1) htslib 1.24 (ha79157c_0) 
+    outputs listed by WESkit: 6585 files, 0 of them intermediate VCFs (per-sample genotypes); results/: 
+
+== Checks
+IDENTICAL  <local-weskit>/results/realdata-final/JPT/summary.tsv
+IDENTICAL  <local-weskit>/results/realdata-final/CEU/summary.tsv
+IDENTICAL  <local-weskit>/results/realdata-final/combined/combined_results.tsv
+PASS: Nextflow results on WESkit match the Snakemake reference.
+IDENTICAL  JPT/summary.tsv vs run-logs/2026-10-01_weskit-only/JPT/summary.tsv (Snakemake on WESkit, German site)
+IDENTICAL  CEU/summary.tsv vs run-logs/2026-10-01_weskit-only/CEU/summary.tsv (Snakemake on WESkit, German site)
+PASS  fixture: run COMPLETE
+PASS  fixture: summary matches the hand-derived AC/AN/AF table
+PASS  failure: run ended in EXECUTOR_ERROR
+PASS  failure: no results/summary.tsv (HTTP 404)
+PASS  failure: .nextflow.log (via the outputs endpoint) names the missing sample S99
+PASS  profile: request with the profile engine parameter refused: HTTP 400 "Parameter frozenset({'profile'}) is forbidden"
+      (the response still carries run_id 29e8cf65-70cd-4cf1-8636-801db60061b3; state after 10 s: INITIALIZING)
+RESULT: 6 passed, 0 failed

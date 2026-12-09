@@ -7,7 +7,8 @@
 # conda (conda profile) or docker (docker profile).
 #
 # Environment:
-#   NF_PROFILE          profile that provides bcftools: conda (default) or docker
+#   NF_PROFILE          profile that provides bcftools: conda (default), docker, or
+#                       none (no -profile: the config's default, conda)
 #   NXF_VER             Nextflow version to run (the launcher fetches it if needed)
 #   NXF_CONDA_CACHEDIR  conda env cache for Nextflow (default: tests/nextflow/output/conda-cache)
 #   SMK_CONDA_PREFIX    conda env cache for Snakemake (default: tests/nextflow/output/snakemake-conda)
@@ -36,10 +37,11 @@ ARCHIVE=$REPO/run-logs/2026-10-09_sapporo-only
 CHECK=(python3 "$HERE/check_summary.py")
 
 case $PROFILE in
-  conda) need_engine=conda ;;
-  docker) need_engine=docker ;;
-  *) echo "NF_PROFILE must be conda or docker, not '$PROFILE'" >&2; exit 2 ;;
+  conda|none) need_engine=conda; PROFILE_ARGS=() ;;
+  docker) need_engine=docker; PROFILE_ARGS=() ;;
+  *) echo "NF_PROFILE must be conda, docker or none, not '$PROFILE'" >&2; exit 2 ;;
 esac
+[[ $PROFILE == none ]] || PROFILE_ARGS=(-profile "$PROFILE")
 for tool in nextflow snakemake conda bcftools bgzip tabix python3 $need_engine; do
   command -v "$tool" >/dev/null || { echo "Not on PATH: $tool" >&2; exit 2; }
 done
@@ -72,9 +74,30 @@ run_nf() {
   local name=$1 site=$2 vcf=$3 samples=$4 regions=$5
   local dir=$OUT/nf/$name rc=0
   mkdir -p "$dir"
-  local cmd=(nextflow -log "$dir/nextflow.log" run "$WF" -profile "$PROFILE" -ansi-log false
+  local cmd=(nextflow -log "$dir/nextflow.log" run "$WF" "${PROFILE_ARGS[@]}" -ansi-log false
              -work-dir "$dir/work" --vcf "$vcf" --samples "$samples" --regions "$regions"
              --site_id "$site" --outdir "$dir/results")
+  printf '%q ' "${cmd[@]}" > "$dir/command.txt"
+  (cd "$dir" && "${cmd[@]}") > "$dir/console.txt" 2>&1 || rc=$?
+  echo "$rc" > "$dir/exit_code"
+}
+
+# run_nf_wes NAME SITE VCF SAMPLES REGIONS: launch the way a WES server that
+# flattens attachment names (WESkit) does: snp-freq.nf, nextflow.config and
+# bcftools-nf.yaml side by side in the launch directory, with no envs/
+# directory, the parameters in a -params-file, and no -profile.
+run_nf_wes() {
+  local name=$1 site=$2 vcf=$3 samples=$4 regions=$5
+  local dir=$OUT/nf/$name rc=0
+  mkdir -p "$dir"
+  cp "$REPO/workflow/snp-freq.nf" "$REPO/workflow/nextflow.config" "$dir/"
+  cp "$REPO/workflow/envs/bcftools-nf.yaml" "$dir/bcftools-nf.yaml"
+  python3 -c 'import json, sys
+keys = ["vcf", "samples", "regions", "site_id", "bcftools_env"]
+print(json.dumps(dict(zip(keys, sys.argv[1:]))))' \
+    "$vcf" "$samples" "$regions" "$site" bcftools-nf.yaml > "$dir/params.json"
+  local cmd=(nextflow -log "$dir/nextflow.log" run snp-freq.nf -ansi-log false
+             -params-file params.json -work-dir work)
   printf '%q ' "${cmd[@]}" > "$dir/command.txt"
   (cd "$dir" && "${cmd[@]}") > "$dir/console.txt" 2>&1 || rc=$?
   echo "$rc" > "$dir/exit_code"
@@ -162,6 +185,16 @@ nothing_published() {
   echo "results/ is absent or empty"
 }
 
+# All three tasks activated a conda env from the cache, and the launch
+# directory has no envs/, so the env came from the flat bcftools-nf.yaml.
+used_flat_conda_env() {
+  local dir=$OUT/nf/$1 n
+  [[ ! -e $dir/envs ]] || { echo "$dir/envs exists"; return 1; }
+  n=$(grep -l "activate $NXF_CONDA_CACHEDIR/" "$dir"/work/*/*/.command.run 2>/dev/null | wc -l)
+  echo "tasks that activate a conda env from $NXF_CONDA_CACHEDIR: $n of 3; no envs/ in the launch directory"
+  [[ $n == 3 ]]
+}
+
 failed_in_subset_on_s99() {
   grep -m1 "Error executing process > 'SUBSET'" "$1" && grep -m1 "S99" "$1"
 }
@@ -226,6 +259,7 @@ run_nf fixture_bed_nochr  TEST "$FX/chr.vcf.gz"   "$FIXTURE/samples.txt"        
 run_nf fail_missing_sample TEST "$FX/chr.vcf.gz"  "$FIXTURE/samples_missing.txt" "$BED"
 run_nf real_JPT           JPT  "$RD/JPT_CEU.vcf.gz" "$RD/JPT_samples.txt"        "$BED"
 run_nf real_CEU           CEU  "$RD/JPT_CEU.vcf.gz" "$RD/CEU_samples.txt"        "$BED"
+run_nf_wes wes_flat_fixture TEST "$FX/chr.vcf.gz" "$FIXTURE/samples.txt"         "$BED"
 note "runs: $(cd "$OUT/nf" && echo *)"
 
 # ---------------------------------------------------------------------------
@@ -283,6 +317,15 @@ done
 
 # ---------------------------------------------------------------------------
 note ""
+note "== 8. WES-style launch: flat attachments, -params-file, no -profile"
+check "nf/wes_flat_fixture: run succeeded" nf_succeeded wes_flat_fixture
+check "nf/wes_flat_fixture: summary matches the hand-derived expected values" \
+  "${CHECK[@]}" check --summary "$OUT/nf/wes_flat_fixture/results/summary.tsv" --expected "$EXPECTED" --site TEST
+check "nf/wes_flat_fixture: tasks ran in the conda env from the flat bcftools-nf.yaml (bcftools_env)" \
+  used_flat_conda_env wes_flat_fixture
+
+# ---------------------------------------------------------------------------
+note ""
 note "== Versions used"
 # Read from what the runs left behind. Missing pieces are reported, not fatal.
 report_versions() {
@@ -297,7 +340,7 @@ report_versions() {
   else
     note "bcftools in the Nextflow tasks: unknown (no subset.vcf.gz)"
   fi
-  if [[ $PROFILE == conda ]]; then
+  if [[ $PROFILE != docker ]]; then
     note "conda:    $(conda --version)"
     prefix=$(grep -h -o "activate $NXF_CONDA_CACHEDIR/[^ ]*" "$OUT"/nf/fixture_chr/work/*/*/.command.run 2>/dev/null | head -1 | cut -d' ' -f2)
     if [[ -n $prefix ]]; then

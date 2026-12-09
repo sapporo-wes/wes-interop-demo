@@ -1,0 +1,15 @@
+{
+  "workflow_type": "NFL",
+  "workflow_type_version": "23.04.1",
+  "workflow_url": "file:snp-freq.nf",
+  "workflow_engine": "nextflow",
+  "workflow_engine_parameters": {},
+  "workflow_params": {
+    "vcf": "/workflows/wes-interop-demo/data/1000g/ALL.chr2_12_15.GRCh38.phased.vcf.gz",
+    "samples": "/workflows/wes-interop-demo/data/1000g/ceu_samples.txt",
+    "regions": "/workflows/wes-interop-demo/data/target_snps.bed",
+    "site_id": "CEU",
+    "bcftools_env": "bcftools-nf.yaml"
+  },
+  "tags": { "demo": "wes-interop", "population": "CEU", "dataset": "1000genomes-GRCh38" }
+}

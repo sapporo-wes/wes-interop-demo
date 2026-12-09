@@ -14,9 +14,20 @@
  *   --regions  BED file of target SNPs (0-based); column 4 is the SNP ID.
  *   --site_id  label written to the SITE column (letters, digits, . _ -).
  *   --outdir   directory that receives summary.tsv (default: results).
+ *   --bcftools_env
+ *              conda environment file for bcftools (default:
+ *              envs/bcftools-nf.yaml). A relative path is taken relative to
+ *              the directory of this script, as Snakemake does for the
+ *              bcftools_env key of snp-freq.smk. A WES server that flattens
+ *              attachment names (WESkit stores envs/bcftools-nf.yaml as
+ *              envs_bcftools-nf.yaml) needs the file attached as
+ *              bcftools-nf.yaml and --bcftools_env bcftools-nf.yaml.
+ *
+ * bcftools comes from that conda environment unless -profile docker is
+ * given (see nextflow.config).
  *
  * Example:
- *   nextflow run workflow/snp-freq.nf -profile conda \
+ *   nextflow run workflow/snp-freq.nf \
  *     --vcf ALL.chr2_12_15.GRCh38.phased.vcf.gz --samples jpt_samples.txt \
  *     --regions data/target_snps.bed --site_id JPT --outdir results
  */
@@ -26,12 +37,13 @@ params.samples = null
 params.regions = null
 params.site_id = null
 params.outdir  = 'results'
+params.bcftools_env = 'envs/bcftools-nf.yaml'
 
 
 process SUBSET {
     // Restrict the VCF to the site's samples and the target SNPs, then set
     // each record's ID from BED column 4.
-    conda "${moduleDir}/envs/bcftools-nf.yaml"
+    conda "${moduleDir.resolve(params.bcftools_env.toString())}"
     container 'quay.io/biocontainers/bcftools:1.21--h3a4d415_1'
 
     input:
@@ -80,7 +92,7 @@ process SUBSET {
 
 process FILL_TAGS {
     // Recompute AC, AN and AF from the genotypes of the selected samples.
-    conda "${moduleDir}/envs/bcftools-nf.yaml"
+    conda "${moduleDir.resolve(params.bcftools_env.toString())}"
     container 'quay.io/biocontainers/bcftools:1.21--h3a4d415_1'
 
     input:
@@ -101,7 +113,7 @@ process FILL_TAGS {
 
 process QUERY {
     // Write the summary table. No per-sample data.
-    conda "${moduleDir}/envs/bcftools-nf.yaml"
+    conda "${moduleDir.resolve(params.bcftools_env.toString())}"
     container 'quay.io/biocontainers/bcftools:1.21--h3a4d415_1'
     publishDir params.outdir, mode: 'copy'
 

@@ -4,11 +4,13 @@
 # Usage: bash scripts/submit_sapporo_nf.sh
 #
 # Workflow: workflow/snp-freq.nf, sent as workflow attachments together with
-#           workflow/nextflow.config and workflow/envs/bcftools-nf.yaml (the
-#           envs/ path is kept, because the conda directive looks there).
+#           workflow/nextflow.config and workflow/envs/bcftools-nf.yaml. The
+#           env file is attached as bcftools-nf.yaml and named by the
+#           bcftools_env parameter, as in the WESkit requests, because WESkit
+#           flattens attachment paths.
 # Params:   params/jpt_params_sapporo_nf.json, params/ceu_params_sapporo_nf.json
-#           (override with JPT_PARAMS / CEU_PARAMS). They select -profile conda
-#           through workflow_engine_parameters.
+#           (override with JPT_PARAMS / CEU_PARAMS). No engine parameters:
+#           conda is the default in nextflow.config.
 # Server:   needs a Sapporo whose run_nextflow runs Nextflow where conda and the
 #           data paths in the params are available, such as the native
 #           executor in the demo host's provision.sh. Stock Sapporo runs
@@ -41,11 +43,10 @@ mkdir -p "$RESULTS_DIR/combined"
 submit_site() {
     local params="$1" label="$2"
     local out="$RESULTS_DIR/$label"
-    mkdir -p "$out/request/envs"
+    mkdir -p "$out/request"
     cp "$params" "$out/request/params.json"
-    cp "$NF_WORKFLOW" "$NF_CONFIG" "$out/request/"
-    cp "$NF_CONDA_ENV" "$out/request/envs/"
-    (cd "$out/request" && sha256sum params.json snp-freq.nf nextflow.config envs/bcftools-nf.yaml > SHA256SUMS)
+    cp "$NF_WORKFLOW" "$NF_CONFIG" "$NF_CONDA_ENV" "$out/request/"
+    (cd "$out/request" && sha256sum params.json snp-freq.nf nextflow.config bcftools-nf.yaml > SHA256SUMS)
     local p="$out/request/params.json"
 
     echo "submitted_at: $(ts)" > "$out/client.log"
@@ -60,7 +61,7 @@ submit_site() {
         -F tags="$(jq -c .tags "$p")" \
         -F "workflow_attachment=@$out/request/snp-freq.nf;filename=snp-freq.nf" \
         -F "workflow_attachment=@$out/request/nextflow.config;filename=nextflow.config" \
-        -F "workflow_attachment=@$out/request/envs/bcftools-nf.yaml;filename=envs/bcftools-nf.yaml" \
+        -F "workflow_attachment=@$out/request/bcftools-nf.yaml;filename=bcftools-nf.yaml" \
         > "$out/post_response.json"
     local run_id state
     run_id="$(jq -r .run_id "$out/post_response.json")"
